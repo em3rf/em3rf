@@ -9,7 +9,7 @@
 
 *¹ Istituto Italiano di Tecnologia · ² University of Genoa · ³ Durham University*
 
-[![ECCV](https://img.shields.io/badge/ECCV-2026-purple.svg)]([https://link.springer.com/chapter/10.1007/978-3-032-37092-1_38](https://eccv.ecva.net/virtual/2026/poster/4467))
+[![ECCV](https://img.shields.io/badge/ECCV-2026-purple.svg)](https://eccv.ecva.net/virtual/2026/poster/4467)
 [![Project Page](https://img.shields.io/badge/Project-Page-green.svg)](https://em3rf.github.io/)
 [![Paper](https://img.shields.io/badge/Paper-Springer-blue.svg)](https://link.springer.com/chapter/10.1007/978-3-032-37092-1_38)
 [![arXiv](https://img.shields.io/badge/arXiv-2511.21422-b31b1b.svg)](https://arxiv.org/abs/2511.21422)
