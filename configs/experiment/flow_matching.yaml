@@ -1,0 +1,12 @@
+# @package _global_
+
+defaults:
+  - override /model: flow_matching
+
+project_name: E-M3RF
+experiment_name: flow_matching_${now:%Y-%m-%d_%H-%M-%S}
+tags: ["denoiser", "flow_matching"]
+
+trainer:
+  check_val_every_n_epoch: 50
+  max_epochs: 1500

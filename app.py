@@ -1,30 +1,21 @@
 import copy
-import json
 from typing import List
-from functools import cache
-from PIL import Image
 
-import hydra
 import gradio as gr
-import torch
+import hydra
 import lightning as L
 import numpy as np
-from omegaconf import OmegaConf
-from scipy.spatial.transform import Rotation as R
+import torch
 import torch.amp
+from scipy.spatial.transform import Rotation as R
 
-from assembly.data.inference import MeshInferenceDataset
-from assembly.models.denoiser.modules.evaluation.evaluator import (
+from em3rf.data.inference import MeshInferenceDataset
+from em3rf.models.denoiser.modules.evaluation.evaluator import (
     calc_part_acc_weighted,
     calc_shape_cd_weighted,
     rot_metrics,
     trans_metrics,
 )
-
-gr.set_static_paths(["gallery"])
-
-if not OmegaConf.has_resolver("getIndex"):
-    OmegaConf.register_new_resolver("getIndex", lambda lst, idx: lst[idx])
 
 with hydra.initialize(version_base=None, config_path="./configs", job_name="app"):
     cfg = hydra.compose(config_name="app")
@@ -33,37 +24,25 @@ global_model: L.LightningModule = hydra.utils.instantiate(cfg.get("model"))
 fabric: L.Fabric = hydra.utils.instantiate(cfg.get("fabric"))
 global_model = fabric.setup_module(global_model)
 ckpt = fabric.load(cfg.get("ckpt_path"))
-# replace key: "adjacency_model." with "feature_extractor."
-if "adjacency_model" in ckpt["state_dict"]:
-    ckpt["state_dict"] = {
-        k.replace("adjacency_model.", "feature_extractor."): v
-        for k, v in ckpt["state_dict"].items()
-    }
-    torch.save(ckpt, cfg.get("ckpt_path"))
 global_model.load_state_dict(state_dict=ckpt["state_dict"])
 global_model.eval()
 
 
 def inference(
     meshes: List[str],
-    meshes_paths: List[str],
     mesh_type: str = "obj",
     settings: dict = None,
 ):
-    assert len(meshes_paths) > 0 or len(meshes) > 0, "Please upload at least one mesh."
-    # Extract settings
+    if not meshes or len(meshes) < 2:
+        raise gr.Error("Upload at least two mesh fragments.")
+    settings = settings or {}
     seed = settings.get("seed", 1116)
     num_points_to_sample = settings.get("samplePoints", 5000)
     num_inference_steps = settings.get("steps", 20)
     max_iters = settings.get("maxIterations", 6)
     one_step_init = settings.get("oneStepInit", False)
     sample_strategy = settings.get("sampleStrategy", "uniform")
-    lora_ckpt = settings.get("loraCheckpoint", None)
-
-    # Copy the model when using LoRA
-    model = copy.deepcopy(global_model)
-    if lora_ckpt is not None:
-        model.enable_lora(lora_ckpt)
+    model = global_model
 
     torch_rng = torch.Generator("cuda").manual_seed(seed)
     numpy_rng = np.random.default_rng(seed)
@@ -71,8 +50,8 @@ def inference(
 
     dataset = MeshInferenceDataset(
         name="inference",
-        meshes_paths=meshes_paths if len(meshes_paths) > 0 else meshes,
-        pad_to_parts=len(meshes_paths) if len(meshes_paths) > 0 else len(meshes),
+        meshes_paths=meshes,
+        pad_to_parts=len(meshes),
         num_points_to_sample=num_points_to_sample,
         mesh_type=mesh_type,
         sample_method="weighted",
@@ -244,7 +223,6 @@ def inference(
         pred_trans = noisy_trans_and_rots[..., :3].detach()
         pred_rots = noisy_trans_and_rots[..., 3:].detach()
 
-        # Recover SE3 back to padded mode
         pred_trans_padded = torch.zeros(
             (B, P, 3), device=pred_trans.device, dtype=pred_trans.dtype
         )
@@ -262,16 +240,12 @@ def inference(
         gt_trans_padded[part_valids] = gt_trans.to(dtype=gt_trans_padded.dtype)
         gt_rots_padded[part_valids] = gt_rots.to(dtype=gt_rots_padded.dtype)
 
-        # Two scenarios: (B, P, N, 3) or (B, N_sum, 3)
-        # First one is for uniform sampling, second one is for weighted sampling
-        # We have to calculate shape_cd and part_acc differently
         pts = data_dict["pointclouds"]
         B, N_sum, C = pts.shape
         scale = data_dict["scale"][part_valids]
         scale = scale.repeat_interleave(points_per_part[part_valids], dim=0)
         pts = (pts.view(-1, C) * scale).view(B, N_sum, C)
 
-        # Calculate Part Acc
         acc = calc_part_acc_weighted(
             pts,
             gt_trans=gt_trans,
@@ -283,7 +257,6 @@ def inference(
             part_valids_wo_redundancy=part_valids,
         )[0]
 
-        # Calculate Shape Chamfer Distance
         shape_cd = calc_shape_cd_weighted(
             pts,
             gt_trans=gt_trans,
@@ -304,46 +277,37 @@ def inference(
             "type": "metrics",
             "data": {
                 "Part Accuracy": acc.item(),
-                "Shape CD (10<sup>-3</sup>)": shape_cd.item() * 1e3,
+                "Shape CD": shape_cd.item(),
                 "RMSE(R) (Degrees)": rmse_r.item(),
                 "RMSE(T) (10<sup>-2</sup>)": rmse_t.item() * 1e2,
             },
         }
 
-    yield {"type": "end", "data": None}
-    # Release memory
     torch.cuda.empty_cache()
 
 
-def get_gallery():
-    try:
-        gallery_data = json.load(open("gallery/gallery.json", "r"))
-    except Exception as e:
-        print(e)
-        gallery_data = []
-    return gallery_data
-
-
-with gr.Blocks(title="3D Assembly") as demo:
+with gr.Blocks(title="E-M3RF") as demo:
     meshes = gr.Files(
         label="Upload fragments to assemble",
         file_count="multiple",
     )
-    meshes_paths = gr.JSON()
-    settings = gr.JSON()
-    mesh_type = gr.Textbox()
+
+    settings = gr.JSON(
+        value={"steps": 20, "maxIterations": 1, "samplePoints": 5000, "seed": 42},
+        label="Inference settings",
+    )
+    mesh_type = gr.Dropdown(["obj", "ply"], value="obj", label="Mesh format")
     output = gr.JSON()
-    inference_btn = gr.Button()
+    inference_btn = gr.Button("Reassemble")
     inference_btn.click(
         fn=inference,
         inputs=[
             meshes,
-            meshes_paths,
             mesh_type,
             settings,
         ],
         outputs=output,
-        concurrency_limit=10,
+        concurrency_limit=1,
     )
 
 

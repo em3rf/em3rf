@@ -1,0 +1,13 @@
+# @package _global_
+
+defaults:
+  - override /model: fracture_segmentation
+
+experiment_name: pretrain
+tags: ["pretraining"]
+
+data:
+  require_fracture_labels: true
+
+trainer:
+  max_epochs: 500

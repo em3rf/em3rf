@@ -1,0 +1,13 @@
+_target_: em3rf.backbones.multimodal_encoder.MultimodalEncoder
+vn_64_cfg:
+  dim: 64
+  depth: 4
+  dim_feat: 6
+vn_32_cfg:
+  dim: 32
+  depth: 4
+  dim_feat: 6
+color_cfg:
+  dim: 32
+  nhead: 4
+  num_layers: 2
