@@ -254,7 +254,7 @@ If you find E-M3RF useful in your research, please consider citing our paper:
 
 ## 🙏 Acknowledgements
 
-We gratefully acknowledge the [RePAIR Project](https://www.repairproject.eu/) (Reconstructing the Past: Artificial Intelligence and Robotics meet Cultural Heritage), the dataset authors, and the open-source community for their valuable contributions.
+We gratefully acknowledge the [RePAIR Project](https://www.repairproject.eu/) (Reconstructing the Past: Artificial Intelligence and Robotics meet Cultural Heritage), the [dataset](https://repairproject.github.io/RePAIR_dataset/) authors, and the open-source community for their valuable contributions.
 
 ---
 
