@@ -15,7 +15,7 @@
 [![arXiv](https://img.shields.io/badge/arXiv-2511.21422-b31b1b.svg)](https://arxiv.org/abs/2511.21422)
 [![Code](https://img.shields.io/badge/Code-Released-orange.svg)](https://github.com/em3rf/em3rf)
 
-**Official implementation of E-M3RF**
+**Implementation of E-M3RF**
 
 <p align="center">
   <a href="#installation"><img src="https://img.shields.io/badge/🛠️_Installation-DCE8F5?style=flat-square&labelColor=DCE8F5" alt="Installation"></a>
@@ -39,7 +39,7 @@
 
 ## 📢 News
 
-- 🎉 Official E-M3RF code released!
+- 🎉 E-M3RF code released!
 - 🤗 Pretrained RePAIR checkpoint and preprocessed dataset available on Hugging Face.
 - 📄 Published at **ECCV 2026** — [Springer](https://link.springer.com/chapter/10.1007/978-3-032-37092-1_38) · [arXiv](https://arxiv.org/abs/2511.21422).
 
